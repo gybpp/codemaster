@@ -1,0 +1,66 @@
+{
+  "name": "codemaster",
+  "productName": "CodeMaster",
+  "version": "1.0.0",
+  "description": "Apprenez et révisez le Code de la route en jouant - Le jeu des 3 portes",
+  "main": "main.js",
+  "author": "CodeMaster",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "dist:portable": "electron-builder --win portable",
+    "build:web": "node scripts/build-web.mjs"
+  },
+  "devDependencies": {
+    "electron": "^31.3.1",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.codemaster.app",
+    "productName": "CodeMaster",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "src/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "CodeMaster-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "CodeMaster-${version}-portable.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CodeMaster"
+    }
+  },
+  "dependencies": {
+    "peerjs": "^1.5.5",
+    "three": "^0.185.1"
+  }
+}

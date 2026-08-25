@@ -5,9 +5,9 @@ const DOOR_X = [-2.6, 0, 2.6];
 const DOOR_Z = -3.2;
 const START_POS = { p1: new THREE.Vector3(-0.55, 0, 3.4), p2: new THREE.Vector3(0.55, 0, 3.4) };
 const CHAIN_LINKS = 22;
-const MAX_CHAIN_LENGTH = 6.2;
+const MAX_CHAIN_LENGTH = 4.6;
 const MOVE_SPEED = 3.4;
-const VOTE_RADIUS = 1.35;
+const VOTE_RADIUS = 1.6;
 const BOUNDS = { minX: -5.6, maxX: 5.6, minZ: DOOR_Z + 0.75, maxZ: 5.4 };
 
 function makeCanvasTexture(draw, width = 512, height = 256) {
@@ -240,10 +240,10 @@ function makeCharacter(color, skinColor, hairColor, name, tagColor) {
   group.add(chainAnchor);
 
   const tagTex = nameTagTexture(name, tagColor);
-  const tagMat = new THREE.SpriteMaterial({ map: tagTex, depthTest: false, transparent: true });
+  const tagMat = new THREE.SpriteMaterial({ map: tagTex, depthTest: true, transparent: true });
   const tag = new THREE.Sprite(tagMat);
-  tag.scale.set(0.9, 0.45, 1);
-  tag.position.y = 1.75;
+  tag.scale.set(0.7, 0.35, 1);
+  tag.position.y = 1.7;
   tag.renderOrder = 10;
   group.add(tag);
 
@@ -261,6 +261,7 @@ export class MultiplayerScene {
     this.timer = new THREE.Timer();
     this.doorMeshes = [];
     this.doorGroups = [];
+    this.voteRings = [];
     this.chainLinks = [];
     this.state = { mismatchTension: 0 };
 
@@ -493,6 +494,8 @@ export class MultiplayerScene {
     this.doorGroups.forEach((g) => this.doorRoot.remove(g));
     this.doorGroups = [];
     this.doorMeshes = [];
+    this.voteRings.forEach((r) => this.doorRoot.remove(r));
+    this.voteRings = [];
 
     const colors = ['#c0432a', '#a8632c', '#d98a3d'];
     const categoryIcon = (CATEGORIES_META[question.category] && CATEGORIES_META[question.category].icon) || '❔';
@@ -521,6 +524,16 @@ export class MultiplayerScene {
       this.doorRoot.add(group);
       this.doorGroups.push(group);
       this.doorMeshes.push(face, frame);
+
+      // marquage au sol delimitant la zone ou se tenir pour voter pour cette porte
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(VOTE_RADIUS - 0.12, VOTE_RADIUS, 40),
+        new THREE.MeshBasicMaterial({ color: colors[i], transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(DOOR_X[i], 0.03, DOOR_Z + 1.0);
+      this.doorRoot.add(ring);
+      this.voteRings.push(ring);
     });
 
     this.bannerMat.map = bannerTexture(question.question);
@@ -581,7 +594,10 @@ export class MultiplayerScene {
       link.visible = true;
       const t = visibleLinks <= 1 ? 0 : i / (visibleLinks - 1);
       const pos = new THREE.Vector3().lerpVectors(a, b, t);
-      const sag = Math.sin(t * Math.PI) * (0.1 + dist * 0.09 + tension * 0.04);
+      // moins de mou quand la chaine est tendue (proche de sa longueur max) : elle se tend visiblement,
+      // et pend davantage quand les deux joueurs sont proches l'un de l'autre
+      const slack = Math.max(0, MAX_CHAIN_LENGTH - dist);
+      const sag = Math.sin(t * Math.PI) * (0.06 + slack * 0.16);
       pos.y = Math.max(0.03, pos.y - sag); // ne traverse pas le sol
       link.position.copy(pos);
       link.lookAt(b);
@@ -632,6 +648,11 @@ export class MultiplayerScene {
       this._lastLocalVote = nearestDoor;
       if (this._localVoteHandler) this._localVoteHandler(nearestDoor);
     }
+
+    // marquage au sol : s'illumine des qu'on est dans la zone de vote d'une porte
+    this.voteRings.forEach((ring, i) => {
+      ring.material.opacity = i === nearestDoor ? 0.75 : 0.2;
+    });
 
     // diffusion (limitee en frequence) de la position locale au coequipier :
     // tout changement de position compte, y compris quand la chaine nous tire

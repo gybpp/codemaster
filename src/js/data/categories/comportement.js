@@ -68,5 +68,12 @@ export default [
     answers: ["Le doubler rapidement pour ne pas le ralentir", "Faciliter son passage en vous rangeant si nécessaire", "L'ignorer si vous êtes prioritaire à l'intersection"],
     correct: 1,
     explanation: "Face à un véhicule prioritaire en intervention, tous les usagers doivent faciliter son passage, y compris en se rangeant sur le côté si la situation l'exige."
+  },
+  {
+    id: 'com-11', category: 'comportement', difficulty: 'difficile',
+    question: "Un cycliste circule juste derrière vous lorsque vous devez ralentir pour laisser traverser un piéton. Vous devez :",
+    answers: ["Freiner brutalement pour vous arrêter au plus vite", "Ralentir progressivement, si possible en rétrogradant, pour ne pas surprendre le cycliste", "Klaxonner pour que le cycliste s'écarte"],
+    correct: 1,
+    explanation: "Un freinage brusque risque de surprendre ou de faire chuter le cycliste qui vous suit de près. Il faut anticiper et ralentir progressivement, par exemple en utilisant le frein moteur, pour lui laisser le temps de réagir."
   }
 ];

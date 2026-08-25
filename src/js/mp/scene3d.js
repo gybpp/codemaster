@@ -1,9 +1,14 @@
 import * as THREE from '../vendor/three.module.js';
+import { CATEGORIES_META } from '../data/categoriesMeta.js';
 
 const DOOR_X = [-2.6, 0, 2.6];
 const DOOR_Z = -3.2;
 const START_POS = { p1: new THREE.Vector3(-0.55, 0, 3.4), p2: new THREE.Vector3(0.55, 0, 3.4) };
 const CHAIN_LINKS = 22;
+const MAX_CHAIN_LENGTH = 6.2;
+const MOVE_SPEED = 3.4;
+const VOTE_RADIUS = 1.35;
+const BOUNDS = { minX: -5.6, maxX: 5.6, minZ: DOOR_Z + 0.75, maxZ: 5.4 };
 
 function makeCanvasTexture(draw, width = 512, height = 256) {
   const canvas = document.createElement('canvas');
@@ -33,12 +38,12 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
-function doorTexture(number, label, color) {
+function doorTexture(number, label, color, categoryIcon) {
   return makeCanvasTexture((ctx, w, h) => {
     // planches de bois vieilli cerclees de fer, dans l'esprit "donjon" plutot que neon
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#2a1c12');
-    grad.addColorStop(1, '#1a1109');
+    grad.addColorStop(0, '#332214');
+    grad.addColorStop(1, '#1e140b');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = 'rgba(0,0,0,0.35)';
@@ -46,51 +51,67 @@ function doorTexture(number, label, color) {
     for (let x = 40; x < w; x += 90) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
 
     ctx.strokeStyle = color;
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 10;
     ctx.strokeRect(6, 6, w - 12, h - 12);
     ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(16, 16, w - 32, h - 32);
+    ctx.strokeRect(18, 18, w - 36, h - 36);
 
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(w / 2, 62, 34, 0, Math.PI * 2);
+    // plaque illustree : une icone representant la categorie de la question, "en exemple" sur la porte
+    const plateY = 122;
+    ctx.fillStyle = 'rgba(10,6,3,0.55)';
+    roundRect(ctx, w / 2 - 110, plateY - 100, 220, 200, 18);
     ctx.fill();
-    ctx.fillStyle = '#1a1109';
-    ctx.font = '900 40px Georgia, serif';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    roundRect(ctx, w / 2 - 110, plateY - 100, 220, 200, 18);
+    ctx.stroke();
+    ctx.font = '150px "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(number), w / 2, 66);
+    ctx.fillText(categoryIcon || '❔', w / 2, plateY + 14);
 
-    ctx.fillStyle = '#ecd9b8';
-    ctx.font = '700 32px Georgia, serif';
+    // pastille numero, bien contrastee
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(w / 2, 252, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.font = '900 38px Georgia, serif';
+    ctx.fillText(String(number), w / 2, 256);
+
+    // plaque de texte opaque tres contrastee (fond uni, aucun bruit derriere le texte) pour rester lisible
+    const textPlateTop = 296;
+    ctx.fillStyle = 'rgba(8,5,2,0.85)';
+    roundRect(ctx, 12, textPlateTop, w - 24, h - textPlateTop - 12, 10);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff6e6';
+    ctx.font = '800 36px Segoe UI, Arial, sans-serif';
     ctx.textAlign = 'center';
-    const lines = wrapText(ctx, label, w - 60);
+    const lines = wrapText(ctx, label, w - 56);
     const lineHeight = 42;
-    const startY = h / 2 + 30 - ((lines.length - 1) * lineHeight) / 2;
-    lines.slice(0, 4).forEach((l, i) => ctx.fillText(l, w / 2, startY + i * lineHeight));
+    const startY = textPlateTop + (h - textPlateTop) / 2 - ((lines.length - 1) * lineHeight) / 2;
+    lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, w / 2, startY + i * lineHeight));
   }, 512, 384);
 }
 
 function bannerTexture(text) {
   return makeCanvasTexture((ctx, w, h) => {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, 'rgba(28,18,12,0.94)');
-    grad.addColorStop(1, 'rgba(18,11,7,0.94)');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = 'rgba(6,4,2,0.96)';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#a8632c';
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#c47a34';
+    ctx.lineWidth = 8;
     ctx.strokeRect(5, 5, w - 10, h - 10);
-    ctx.strokeStyle = 'rgba(255,140,60,0.25)';
+    ctx.strokeStyle = 'rgba(255,170,90,0.3)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(14, 14, w - 28, h - 28);
-    ctx.fillStyle = '#f1e3c9';
-    ctx.font = '800 46px Georgia, serif';
+    ctx.strokeRect(16, 16, w - 32, h - 32);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 50px Segoe UI, Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const lines = wrapText(ctx, text, w - 100);
-    const lineHeight = 58;
+    const lines = wrapText(ctx, text, w - 110);
+    const lineHeight = 62;
     const startY = h / 2 - ((lines.length - 1) * lineHeight) / 2;
     lines.forEach((l, i) => ctx.fillText(l, w / 2, startY + i * lineHeight));
   }, 1400, 320);
@@ -120,20 +141,26 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function makeCharacter(color, skinColor, name, tagColor) {
+function makeCharacter(color, skinColor, hairColor, name, tagColor) {
   const group = new THREE.Group();
 
   // tenue de prisonnier (tissu terne, roche/rouille) : quasiment aucune emissivite, aspect matiere brute
   const clothMat = new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0.02 });
   const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.75, metalness: 0.02 });
   const darkClothMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.6), roughness: 0.92, metalness: 0.02 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x1c140c, roughness: 0.75, metalness: 0.1 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.85, metalness: 0.02 });
 
   // jambes articulees (pivot a la hanche pour l'animation de marche)
   const legPivotL = new THREE.Group();
   legPivotL.position.set(-0.12, 0.55, 0);
-  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.36, 4, 8), darkClothMat);
-  legL.position.y = -0.24;
+  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.34, 4, 8), darkClothMat);
+  legL.position.y = -0.22;
   legPivotL.add(legL);
+  const bootL = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.08, 3, 6), bootMat);
+  bootL.position.set(0, -0.44, 0.03);
+  bootL.scale.set(1, 0.8, 1.5);
+  legPivotL.add(bootL);
   group.add(legPivotL);
 
   const legPivotR = legPivotL.clone(true);
@@ -175,16 +202,35 @@ function makeCharacter(color, skinColor, name, tagColor) {
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 16), skinMat);
   head.position.y = 1.26;
-  head.scale.set(0.92, 1.05, 0.95);
+  head.scale.set(0.9, 1.05, 0.95);
   group.add(head);
 
+  // cheveux courts + machoire legerement marquee, pour casser le look "boule" trop simple
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.225, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+  hair.position.y = 1.33;
+  hair.scale.set(0.95, 1, 1);
+  group.add(hair);
+
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), skinMat);
+  jaw.position.set(0, 1.15, 0.05);
+  jaw.scale.set(0.9, 0.7, 0.85);
+  group.add(jaw);
+
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0x140b06 });
-  const eyeGeo = new THREE.SphereGeometry(0.03, 8, 8);
+  const eyeGeo = new THREE.SphereGeometry(0.026, 8, 8);
   const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-  eyeL.position.set(-0.08, 1.28, 0.185);
+  eyeL.position.set(-0.075, 1.27, 0.19);
   const eyeR = eyeL.clone();
-  eyeR.position.x = 0.08;
+  eyeR.position.x = 0.075;
   group.add(eyeL, eyeR);
+
+  const browMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.9 });
+  const browGeo = new THREE.BoxGeometry(0.075, 0.018, 0.02);
+  const browL = new THREE.Mesh(browGeo, browMat);
+  browL.position.set(-0.075, 1.31, 0.195);
+  const browR = browL.clone();
+  browR.position.x = 0.075;
+  group.add(browL, browR);
 
   // manchette de fer rouillee a la ceinture, reliant la chaine (comme des chaines de prisonnier)
   const cuffMat = new THREE.MeshStandardMaterial({ color: 0x4a4238, metalness: 0.75, roughness: 0.45 });
@@ -216,16 +262,52 @@ export class MultiplayerScene {
     this.doorMeshes = [];
     this.doorGroups = [];
     this.chainLinks = [];
-    this.state = {
-      p1Target: START_POS.p1.clone(),
-      p2Target: START_POS.p2.clone(),
-      mismatchTension: 0
-    };
+    this.state = { mismatchTension: 0 };
+
+    this.localRole = 'p1';
+    this.remoteTarget = START_POS.p2.clone();
+    this._lastLocalVote = null;
+    this._localVoteHandler = null;
+    this._localMoveHandler = null;
+    this._moveSendTimer = 0;
+    this._lastSentPos = START_POS.p1.clone();
+    this._keys = { forward: false, back: false, left: false, right: false };
+
     this._raf = null;
     this._onResize = () => this.resize();
+    this._onKeyDown = (ev) => this._setKey(ev.code, true);
+    this._onKeyUp = (ev) => this._setKey(ev.code, false);
     this._buildScene();
     window.addEventListener('resize', this._onResize);
+    window.addEventListener('keydown', this._onKeyDown);
+    window.addEventListener('keyup', this._onKeyUp);
   }
+
+  setLocalRole(role) {
+    this.localRole = role;
+  }
+
+  onLocalVote(cb) {
+    this._localVoteHandler = cb;
+  }
+
+  onLocalMove(cb) {
+    this._localMoveHandler = cb;
+  }
+
+  setRemotePosition(x, z) {
+    this.remoteTarget.set(x, 0, z);
+  }
+
+  _setKey(code, down) {
+    if (code === 'KeyW' || code === 'ArrowUp') this._keys.forward = down;
+    else if (code === 'KeyS' || code === 'ArrowDown') this._keys.back = down;
+    else if (code === 'KeyA' || code === 'ArrowLeft') this._keys.left = down;
+    else if (code === 'KeyD' || code === 'ArrowRight') this._keys.right = down;
+  }
+
+  get localChar() { return this.localRole === 'p1' ? this.p1 : this.p2; }
+  get remoteChar() { return this.localRole === 'p1' ? this.p2 : this.p1; }
 
   _buildScene() {
     const scene = new THREE.Scene();
@@ -321,6 +403,44 @@ export class MultiplayerScene {
       }
     }
 
+    // mur du fond avec portail lumineux, pour donner de la profondeur plutot qu'un vide noir
+    const backWall = new THREE.Mesh(
+      new THREE.PlaneGeometry(20, 9),
+      new THREE.MeshStandardMaterial({ color: 0x120c08, roughness: 0.95 })
+    );
+    backWall.position.set(0, 4, -9.4);
+    scene.add(backWall);
+
+    const gateGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 5.2),
+      new THREE.MeshBasicMaterial({ color: 0xff7a2e, transparent: true, opacity: 0.55 })
+    );
+    gateGlow.position.set(0, 3.6, -9.35);
+    scene.add(gateGlow);
+    this.gateGlow = gateGlow;
+
+    const archMat = new THREE.MeshStandardMaterial({ color: 0x1c140c, roughness: 0.85, metalness: 0.1 });
+    const archL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.6), archMat);
+    archL.position.set(-2.1, 3.5, -9.3);
+    scene.add(archL);
+    const archR = archL.clone();
+    archR.position.x = 2.1;
+    scene.add(archR);
+    const archTop = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.6, 0.6), archMat);
+    archTop.position.set(0, 6.2, -9.3);
+    scene.add(archTop);
+
+    // piliers lateraux en profondeur, pour un couloir plus enveloppant
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x171310, roughness: 0.9 });
+    for (let i = 0; i < 4; i++) {
+      const z = -1 - i * 2.6;
+      [-6.3, 6.3].forEach((x) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 6.5, 8), pillarMat);
+        pillar.position.set(x, 3, z);
+        scene.add(pillar);
+      });
+    }
+
     // braises flottantes pour l'ambiance
     const emberCount = 60;
     const emberGeo = new THREE.BufferGeometry();
@@ -346,8 +466,8 @@ export class MultiplayerScene {
     scene.add(this.banner);
 
     // personnages, tenues de prisonniers ternes plutot que couleurs neon
-    this.p1 = makeCharacter(0x454c58, 0xc79a72, 'Joueur 1', '#c7d0e0');
-    this.p2 = makeCharacter(0x6b4226, 0xb98f68, 'Joueur 2', '#e8b978');
+    this.p1 = makeCharacter(0x454c58, 0xc79a72, 0x2c2420, 'Joueur 1', '#c7d0e0');
+    this.p2 = makeCharacter(0x6b4226, 0xb98f68, 0x1a1512, 'Joueur 2', '#e8b978');
     this.p1.position.copy(START_POS.p1);
     this.p2.position.copy(START_POS.p2);
     scene.add(this.p1, this.p2);
@@ -364,10 +484,6 @@ export class MultiplayerScene {
       this.chainLinks.push(link);
     }
 
-    this.raycaster = new THREE.Raycaster();
-    this._doorClickHandler = null;
-    this.canvas.addEventListener('click', (ev) => this._handleClick(ev));
-
     this.resize();
     this._animate();
   }
@@ -379,6 +495,7 @@ export class MultiplayerScene {
     this.doorMeshes = [];
 
     const colors = ['#c0432a', '#a8632c', '#d98a3d'];
+    const categoryIcon = (CATEGORIES_META[question.category] && CATEGORIES_META[question.category].icon) || '❔';
     question.answers.forEach((answerText, i) => {
       const group = new THREE.Group();
       const frame = new THREE.Mesh(
@@ -387,7 +504,7 @@ export class MultiplayerScene {
       );
       group.add(frame);
 
-      const tex = doorTexture(i + 1, answerText, colors[i]);
+      const tex = doorTexture(i + 1, answerText, colors[i], categoryIcon);
       const face = new THREE.Mesh(
         new THREE.PlaneGeometry(1.5, 2.3),
         new THREE.MeshBasicMaterial({ map: tex })
@@ -409,23 +526,13 @@ export class MultiplayerScene {
     this.bannerMat.map = bannerTexture(question.question);
     this.bannerMat.needsUpdate = true;
 
-    this.state.p1Target.copy(START_POS.p1);
-    this.state.p2Target.copy(START_POS.p2);
+    // remise en place immediate des deux personnages pour la nouvelle question
     this.p1.position.copy(START_POS.p1);
     this.p2.position.copy(START_POS.p2);
+    this.remoteTarget.copy(this.localRole === 'p1' ? START_POS.p2 : START_POS.p1);
+    this._lastSentPos.copy(this.localRole === 'p1' ? START_POS.p1 : START_POS.p2);
+    this._lastLocalVote = null;
     this.doorGroups.forEach((g) => { g.rotation.y = 0; g.userData.open = false; });
-    this.state.resolvedCorrect = null;
-  }
-
-  setVotes(p1Door, p2Door, matched) {
-    const spotFor = (doorIndex, side) => {
-      if (doorIndex == null) return START_POS[side].clone();
-      const approach = matched ? 1.55 : 2.35; // n'atteint pas la porte si desaccord
-      return new THREE.Vector3(DOOR_X[doorIndex] + (side === 'p1' ? -0.28 : 0.28), 0, DOOR_Z + approach);
-    };
-    this.state.p1Target = spotFor(p1Door, 'p1');
-    this.state.p2Target = spotFor(p2Door, 'p2');
-    this.state.mismatchTension = (p1Door != null && p2Door != null && !matched) ? 1 : 0;
   }
 
   resolve(correctIndex, isCorrect) {
@@ -456,25 +563,6 @@ export class MultiplayerScene {
     this.camera.updateProjectionMatrix();
   }
 
-  _handleClick(ev) {
-    if (!this._doorClickHandler) return;
-    const rect = this.canvas.getBoundingClientRect();
-    const mouse = new THREE.Vector2(
-      ((ev.clientX - rect.left) / rect.width) * 2 - 1,
-      -((ev.clientY - rect.top) / rect.height) * 2 + 1
-    );
-    this.raycaster.setFromCamera(mouse, this.camera);
-    const hits = this.raycaster.intersectObjects(this.doorMeshes, false);
-    if (hits.length > 0) {
-      const idx = hits[0].object.userData.doorIndex;
-      if (idx != null) this._doorClickHandler(idx);
-    }
-  }
-
-  onDoorClick(cb) {
-    this._doorClickHandler = cb;
-  }
-
   _updateChain() {
     const a = this.p1.userData.chainAnchor.getWorldPosition(new THREE.Vector3());
     const b = this.p2.userData.chainAnchor.getWorldPosition(new THREE.Vector3());
@@ -501,25 +589,75 @@ export class MultiplayerScene {
     }
   }
 
+  _updateMovement(dt) {
+    const local = this.localChar;
+    const remote = this.remoteChar;
+
+    // deplacement clavier ZQSD/WASD (et fleches) du joueur local
+    const dir = new THREE.Vector3(
+      (this._keys.right ? 1 : 0) - (this._keys.left ? 1 : 0),
+      0,
+      (this._keys.back ? 1 : 0) - (this._keys.forward ? 1 : 0)
+    );
+    let moving = false;
+    if (dir.lengthSq() > 0) {
+      dir.normalize();
+      local.position.x += dir.x * MOVE_SPEED * dt;
+      local.position.z += dir.z * MOVE_SPEED * dt;
+      local.position.x = Math.min(BOUNDS.maxX, Math.max(BOUNDS.minX, local.position.x));
+      local.position.z = Math.min(BOUNDS.maxZ, Math.max(BOUNDS.minZ, local.position.z));
+      moving = true;
+    }
+
+    // le partenaire distant est lisse vers sa derniere position recue par le reseau
+    remote.position.lerp(this.remoteTarget, 1 - Math.pow(0.0005, dt));
+
+    // contrainte physique de la chaine : impossible de s'eloigner au-dela de sa longueur
+    const sep = new THREE.Vector3().subVectors(local.position, remote.position);
+    const dist = sep.length();
+    if (dist > MAX_CHAIN_LENGTH) {
+      sep.multiplyScalar(MAX_CHAIN_LENGTH / dist);
+      local.position.copy(remote.position).add(sep);
+    }
+    this.state.mismatchTension = Math.max(0, (dist - MAX_CHAIN_LENGTH * 0.7) / (MAX_CHAIN_LENGTH * 0.3));
+
+    // vote par proximite : le joueur local "choisit" la porte pres de laquelle il se tient
+    let nearestDoor = null;
+    let nearestDist = VOTE_RADIUS;
+    this.doorGroups.forEach((g, i) => {
+      const d = Math.hypot(local.position.x - DOOR_X[i], local.position.z - (DOOR_Z + 1.0));
+      if (d < nearestDist) { nearestDist = d; nearestDoor = i; }
+    });
+    if (nearestDoor !== this._lastLocalVote) {
+      this._lastLocalVote = nearestDoor;
+      if (this._localVoteHandler) this._localVoteHandler(nearestDoor);
+    }
+
+    // diffusion (limitee en frequence) de la position locale au coequipier :
+    // tout changement de position compte, y compris quand la chaine nous tire
+    // sans que l'on appuie sur une touche (sinon le coequipier ne voit jamais la traction)
+    this._moveSendTimer += dt;
+    const movedSinceLastSend = local.position.distanceTo(this._lastSentPos) > 0.01;
+    if (movedSinceLastSend && this._moveSendTimer > 0.06) {
+      this._moveSendTimer = 0;
+      this._lastSentPos.copy(local.position);
+      if (this._localMoveHandler) this._localMoveHandler(local.position.x, local.position.z);
+    }
+  }
+
   _animate() {
     this._raf = requestAnimationFrame(() => this._animate());
     this.timer.update();
     const dt = Math.min(this.timer.getDelta(), 0.05);
     const t = this.timer.getElapsed();
 
-    const lerpFactor = 1 - Math.pow(0.001, dt);
-    this.p1.position.lerp(this.state.p1Target, lerpFactor);
-    this.p2.position.lerp(this.state.p2Target, lerpFactor);
-
-    if (this.state.mismatchTension > 0) {
-      const jitter = Math.sin(t * 14) * 0.05;
-      this.p1.position.x += jitter * dt * 6;
-      this.p2.position.x -= jitter * dt * 6;
-    }
+    this._updateMovement(dt);
 
     [this.p1, this.p2].forEach((ch, ci) => {
-      const speed = ch.position.distanceTo(ci === 0 ? this.state.p1Target : this.state.p2Target);
-      const walking = speed > 0.05;
+      const isLocal = (ci === 0) === (this.localRole === 'p1');
+      const walking = isLocal
+        ? (this._keys.forward || this._keys.back || this._keys.left || this._keys.right)
+        : ch.position.distanceTo(this.remoteTarget) > 0.05;
       const phase = t * 7 + ci * Math.PI;
       const swing = walking ? Math.sin(phase) * 0.5 : Math.sin(t * 2 + ci) * 0.06;
       const [legL, legR] = ch.userData.legs;
@@ -549,6 +687,9 @@ export class MultiplayerScene {
       this._torchLights.forEach((light, i) => {
         light.intensity = bases[i] + Math.sin(t * 9 + i * 3.1) * 2.2 + Math.sin(t * 23 + i) * 1.1;
       });
+    }
+    if (this.gateGlow) {
+      this.gateGlow.material.opacity = 0.45 + Math.sin(t * 3.2) * 0.08 + Math.sin(t * 11) * 0.04;
     }
     // derive des braises vers le haut, recyclees en bas une fois trop hautes
     if (this.embers) {
@@ -580,6 +721,8 @@ export class MultiplayerScene {
   dispose() {
     cancelAnimationFrame(this._raf);
     window.removeEventListener('resize', this._onResize);
+    window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener('keyup', this._onKeyUp);
     this.renderer.dispose();
   }
 }

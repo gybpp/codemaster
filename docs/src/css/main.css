@@ -377,6 +377,12 @@ input, select { font-family: inherit; }
   font-size: .8rem; font-weight: 700; color: var(--text-1); backdrop-filter: blur(4px);
 }
 .mp-vote-chip.voted { border-color: var(--accent-2); color: var(--accent-2); }
+.mp-controls-hint {
+  position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+  padding: 7px 16px; border-radius: 20px; background: rgba(10,6,3,0.7); border: 1px solid rgba(200,120,50,0.4);
+  font-size: .78rem; color: var(--text-1); pointer-events: none; backdrop-filter: blur(3px);
+}
+.mp-controls-hint strong { color: var(--gold); letter-spacing: 2px; }
 .mp-vote-chip.waiting { color: var(--warning); border-color: var(--warning); }
 
 /* Combo floating text on stage */

@@ -68,5 +68,12 @@ export default [
     answers: ["Décorer le véhicule", "Signaler un ralentissement brutal ou un danger aux véhicules suivants", "Indiquer que l'on va doubler"],
     correct: 1,
     explanation: "Les feux de détresse permettent d'alerter les véhicules suivants d'un danger, d'un ralentissement soudain ou d'un arrêt d'urgence."
+  },
+  {
+    id: 'aut-11', category: 'autoroute', difficulty: 'moyen',
+    question: "Un véhicule signale son intention de s'insérer depuis la bretelle d'accès sur la voie que vous occupez. Vous devez, si la circulation le permet :",
+    answers: ["Accélérer pour l'empêcher de s'insérer devant vous", "Faciliter son insertion, par exemple en changeant de voie ou en ralentissant légèrement", "L'ignorer, il doit attendre un espace libre sans votre aide"],
+    correct: 1,
+    explanation: "Il est recommandé de faciliter l'insertion des véhicules venant de la bretelle d'accès, en changeant de voie si possible ou en adaptant légèrement sa vitesse, dès lors que cela peut se faire en sécurité."
   }
 ];

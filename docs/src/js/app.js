@@ -688,11 +688,18 @@ function enterMultiplayerGameScreen() {
     mpScene.resize();
   }
   if (window.__CM_DEBUG__) window.__cmDebug = { mpGame, mpScene };
-  mpScene.onDoorClick((doorIndex) => {
+
+  mpScene.setLocalRole(mpGame.role === 'host' ? 'p1' : 'p2');
+
+  let lastLocalVote = undefined;
+  mpScene.onLocalVote((doorIndex) => {
+    if (doorIndex !== lastLocalVote && doorIndex != null) audio.sfxSelect();
+    lastLocalVote = doorIndex;
     if (!mpGame.state || mpGame.state.phase !== 'voting') return;
-    audio.sfxSelect();
     mpGame.castVote(doorIndex);
   });
+  mpScene.onLocalMove((x, z) => mpGame.sendMove(x, z));
+  mpGame.onRemoteMove = (x, z) => mpScene.setRemotePosition(x, z);
 }
 
 function mpHeartsMarkup(lives) {
@@ -719,9 +726,6 @@ function renderMpGameState(state) {
     mpLastIndex = state.index;
     mpScene.setQuestion(state.question);
   }
-
-  const matched = state.votes.p1 != null && state.votes.p2 != null && state.votes.p1 === state.votes.p2;
-  mpScene.setVotes(state.votes.p1, state.votes.p2, matched || state.phase === 'resolved');
 
   const myKey = mpGame.role === 'host' ? 'p1' : 'p2';
   const peerKey = mpGame.role === 'host' ? 'p2' : 'p1';

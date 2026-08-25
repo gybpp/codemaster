@@ -26,6 +26,7 @@ export class MultiplayerGame {
     this.onPeerReady = null;
     this.onPeerLeft = null;
     this.onError = null;
+    this.onRemoteMove = null;
 
     this.net.onData = (msg) => this._handleMessage(msg);
     this.net.onClose = () => { if (this.onPeerLeft) this.onPeerLeft(); };
@@ -61,6 +62,9 @@ export class MultiplayerGame {
         break;
       case 'continueRequest':
         if (this.role === 'host') this._advance();
+        break;
+      case 'move':
+        if (this.onRemoteMove) this.onRemoteMove(msg.x, msg.z);
         break;
       case 'state':
         if (this.role === 'guest') {
@@ -114,6 +118,10 @@ export class MultiplayerGame {
         if (this.onStateChange) this.onStateChange(this.state);
       }
     }
+  }
+
+  sendMove(x, z) {
+    this.net.send({ t: 'move', x, z });
   }
 
   requestContinue() {

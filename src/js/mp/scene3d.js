@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { CATEGORIES_META } from '../data/categoriesMeta.js';
+import { drawDoorIcon } from './doorIcons.js';
 
 const DOOR_X = [-2.6, 0, 2.6];
 const DOOR_Z = -3.2;
@@ -38,7 +38,7 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
-function doorTexture(number, label, color, categoryIcon) {
+function doorTexture(number, label, color, imageKey, categoryKey) {
   return makeCanvasTexture((ctx, w, h) => {
     // planches de bois vieilli cerclees de fer, dans l'esprit "donjon" plutot que neon
     const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -57,7 +57,8 @@ function doorTexture(number, label, color, categoryIcon) {
     ctx.lineWidth = 2;
     ctx.strokeRect(18, 18, w - 36, h - 36);
 
-    // plaque illustree : une icone representant la categorie de la question, "en exemple" sur la porte
+    // plaque illustree : un pictogramme dessine (panneau precis si la question en fournit un,
+    // sinon symbole de la categorie), en "exemple visuel" sur la porte
     const plateY = 122;
     ctx.fillStyle = 'rgba(10,6,3,0.55)';
     roundRect(ctx, w / 2 - 110, plateY - 100, 220, 200, 18);
@@ -66,10 +67,7 @@ function doorTexture(number, label, color, categoryIcon) {
     ctx.lineWidth = 4;
     roundRect(ctx, w / 2 - 110, plateY - 100, 220, 200, 18);
     ctx.stroke();
-    ctx.font = '150px "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(categoryIcon || '❔', w / 2, plateY + 14);
+    drawDoorIcon(ctx, imageKey, w / 2, plateY, 78, categoryKey);
 
     // pastille numero, bien contrastee
     ctx.fillStyle = color;
@@ -272,6 +270,7 @@ export class MultiplayerScene {
     this._localMoveHandler = null;
     this._moveSendTimer = 0;
     this._lastSentPos = START_POS.p1.clone();
+    this._prevPos = { p1: START_POS.p1.clone(), p2: START_POS.p2.clone() };
     this._keys = { forward: false, back: false, left: false, right: false };
 
     this._raf = null;
@@ -498,7 +497,6 @@ export class MultiplayerScene {
     this.voteRings = [];
 
     const colors = ['#c0432a', '#a8632c', '#d98a3d'];
-    const categoryIcon = (CATEGORIES_META[question.category] && CATEGORIES_META[question.category].icon) || '❔';
     question.answers.forEach((answerText, i) => {
       const group = new THREE.Group();
       const frame = new THREE.Mesh(
@@ -507,7 +505,7 @@ export class MultiplayerScene {
       );
       group.add(frame);
 
-      const tex = doorTexture(i + 1, answerText, colors[i], categoryIcon);
+      const tex = doorTexture(i + 1, answerText, colors[i], question.image, question.category);
       const face = new THREE.Mesh(
         new THREE.PlaneGeometry(1.5, 2.3),
         new THREE.MeshBasicMaterial({ map: tex })
@@ -544,6 +542,8 @@ export class MultiplayerScene {
     this.p2.position.copy(START_POS.p2);
     this.remoteTarget.copy(this.localRole === 'p1' ? START_POS.p2 : START_POS.p1);
     this._lastSentPos.copy(this.localRole === 'p1' ? START_POS.p1 : START_POS.p2);
+    this._prevPos.p1.copy(START_POS.p1);
+    this._prevPos.p2.copy(START_POS.p2);
     this._lastLocalVote = null;
     this.doorGroups.forEach((g) => { g.rotation.y = 0; g.userData.open = false; });
   }
@@ -679,6 +679,19 @@ export class MultiplayerScene {
       const walking = isLocal
         ? (this._keys.forward || this._keys.back || this._keys.left || this._keys.right)
         : ch.position.distanceTo(this.remoteTarget) > 0.05;
+
+      // le personnage se tourne vers sa direction de deplacement reelle (delta de position),
+      // au lieu de rester fige dans une orientation fixe pendant qu'il marche
+      const key = ci === 0 ? 'p1' : 'p2';
+      const moveDelta = new THREE.Vector3().subVectors(ch.position, this._prevPos[key]);
+      moveDelta.y = 0;
+      if (moveDelta.lengthSq() > 0.00003) {
+        const targetAngle = Math.atan2(moveDelta.x, moveDelta.z);
+        let diff = targetAngle - ch.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        ch.rotation.y += diff * Math.min(1, dt * 12);
+      }
+      this._prevPos[key].copy(ch.position);
       const phase = t * 7 + ci * Math.PI;
       const swing = walking ? Math.sin(phase) * 0.5 : Math.sin(t * 2 + ci) * 0.06;
       const [legL, legR] = ch.userData.legs;
